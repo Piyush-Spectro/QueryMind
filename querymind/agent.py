@@ -1,4 +1,4 @@
-"""A single, bounded LangGraph state machine, not a multi-agent system."""
+"""LangGraph workflow for SQL generation, execution and retries."""
 from time import perf_counter
 from typing import Any, TypedDict
 

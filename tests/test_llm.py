@@ -9,7 +9,7 @@ from querymind.llm import ModelOutputError, OllamaModel, check_ollama
 
 
 def test_real_adapter_with_mock_ollama_transport():
-    """Verify actual ChatOllama JSON-schema parsing, without claiming model quality."""
+    """Check structured responses using a mock Ollama server."""
     requests = []
     def respond(request):
         payload = json.loads(request.content)

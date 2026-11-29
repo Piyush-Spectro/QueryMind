@@ -1,60 +1,84 @@
-# Evaluation protocol
+# Evaluation
 
-## What the experiment isolates
+The benchmark checks whether error correction helps the model answer SQL questions. It contains 30 Chinook questions: ten easy, ten medium and ten hard. They cover filters, sorting, aggregates, joins, subqueries, CTEs, dates and window functions.
 
-The baseline and QueryMind both receive the full compact schema and identical SQL prompts. Their only configured difference is the number of allowed corrections: zero versus two. QueryMind corrects format, validation and execution errors. It does **not** consult reference answers and cannot recognize incorrect business logic in SQL that executes successfully.
+Each question includes reference SQL, a difficulty, a category and a flag for whether row order matters. Ranking questions specify how to break ties.
 
-`evaluation.run` makes independent model calls, alternates which configuration runs first per question/repeat and performs one warmup call. Keep the machine, Ollama service, model digest and settings constant. Close competing GPU workloads. Repeat experiments when comparing models. Temperature zero plus a fixed seed is not a guarantee of bit-for-bit determinism. First-attempt accuracy may differ across independent runs; investigate that before attributing every accuracy difference to correction.
+## Comparison
 
-The 30 development questions are hand-authored, English, single-turn and specific to Chinook. They include deterministic tie-breaking instructions for ranking queries. They are not held-out Spider/BIRD tests. There are ten easy, ten medium and ten hard questions. The SQL judge does not score arbitrary chat explanations.
-
-## Exact metric definitions
-
-All denominators include failed questions unless explicitly described otherwise. Repeated runs count as separate observations.
-
-| Metric | Definition |
+| Configuration | SQL attempts |
 |---|---|
-| Execution success rate | Final queries successfully executed / all questions |
-| Execution accuracy | Final results equivalent to reference / all questions |
-| First-attempt accuracy | Initial results equivalent to reference / all questions |
-| Error correction success rate | Initially invalid or SQL-execution-failed queries that eventually execute / those initial SQL errors; QueryMind only |
-| Error correction accuracy | Initially invalid or SQL-execution-failed queries eventually matching the reference / those initial SQL errors |
-| Mean / median latency | Wall time from schema discovery through SQL and deterministic chart selection, across all questions |
-| Average retries | Number of correction calls / all questions |
-| Rejection rate | Questions with at least one AST rejection or SQLite authorization rejection / all questions |
+| Baseline | One attempt |
+| QueryMind | One attempt and up to two corrections |
 
-A zero-sized correction denominator is `null`, not 0% or 100%. Baseline correction rates are `null` because correction is disabled. Generation/transport failures remain failures in overall metrics but are excluded from SQL-error recovery denominators. Format failures can be corrected by the graph but are recorded separately as generation errors. Rejection rate is not an adversarial security score: the benchmark contains ordinary business questions, and AST rejections can include syntax errors as well as prohibited operations. Per-attempt errors permit further analysis.
+Both use the same model, schema, prompts, seed and SQL checks. Reference answers are never sent to the model. Corrections use validation or execution errors; a wrong query that runs successfully will not be retried.
 
-Successful but truncated SQL counts toward execution success, **never** result accuracy. Insights are disabled in both benchmark configurations so their extra LLM call does not confound SQL correction timing. UI total latency includes insights. SQLite `execution_seconds` measures execute/fetch inside the worker; graph execution-node time also includes process startup and IPC.
+The runner warms the model once and alternates which configuration runs first. The two configurations make separate model calls. Temperature zero and a fixed seed reduce variation but do not guarantee identical answers. Multiple repeats help show how consistent the results are.
 
-## Value comparison
+## Run it
 
-- Column names/aliases are ignored, but column count and position must match the question's requested projection.
-- NULL equals only NULL. Text is case-sensitive and distinct from numeric types.
-- Integers and floats compare with `math.isclose(rel_tol=1e-5, abs_tol=1e-6)`.
-- Ordered answers require positional equality. Ties in reference rankings use the specified stable secondary key.
-- Unordered answers use bipartite matching; duplicates retain their multiplicity. This avoids greedy matching errors with nearby floats. It is quadratic in pair comparisons and intended for this small benchmark.
-- Empty results are equal only if both are empty and column counts match.
-- Truncated answers are always rejected as incomplete.
-
-All current questions request stable output ordering except scalar answers; the comparator also has dedicated unordered-result and duplicate tests. No SQL-string exact matching or reference-query prompting is used.
-
-## Artifacts and reproduction
-
-Run from a clean checkout:
+Check that every reference query executes:
 
 ```bash
-uv sync --frozen --extra dev --python 3.11
-uv run python -m evaluation.run --validate-only
-ollama pull qwen2.5:3b
-# Start ollama serve if needed, then:
-uv run python -m evaluation.run --output evaluation/results/qwen3b-run1 --repeats 3
+python -m evaluation.run --validate-only
 ```
 
-Record the Ollama version (`ollama --version`), CPU/GPU model and available memory alongside the generated files. The output contains the model tag/digest, platform, package versions, generation settings, dataset version and hashes, benchmark hash, Git revision, row/retry overrides and comparison tolerances. Use a different output directory for every experiment; the CLI replaces files with matching names in that directory. Results are ignored by Git by default so incomplete experiments are not mistaken for published measurements.
+Start Ollama, pull the configured model, then run:
 
-The output chart is self-contained HTML and works offline. `results.json` preserves generated SQL and every attempt's phase/error, so incorrect answers can be inspected manually. Reference validation checks that SQL executes, not that an external oracle has proven each natural-language interpretation; manually review reference queries when modifying the benchmark.
+```bash
+python -m evaluation.run --output evaluation/results/qwen3b-run1 --repeats 3
+```
 
-## Reporting honestly
+Use a new output folder for each experiment. Running again with the same folder replaces the existing files. For matching package versions, install with `uv sync --frozen --extra dev --python 3.11`.
 
-No real-model scores are included in the initial repository. A successful automated test with a scripted model is software verification, not evidence of Qwen accuracy. After running the experiment, report the dataset size, model tag/digest, hardware, repetitions and both execution and result accuracy. A correction can improve execution without improving accuracy. Report regressions and no-change cases too.
+## Metrics
+
+Results are reported overall and for each difficulty. Each repeat counts as another observation.
+
+| Metric | Calculation |
+|---|---|
+| Execution success | Queries that eventually run / all questions |
+| Result accuracy | Final results matching the reference / all questions |
+| First-attempt accuracy | First results matching the reference / all questions |
+| Correction success | Initial SQL errors that eventually run / initial SQL errors |
+| Correction accuracy | Initial SQL errors that eventually give the right result / initial SQL errors |
+| Mean and median latency | Time taken per question |
+| Average retries | Correction calls / all questions |
+| Rejection rate | Questions with at least one SQL validation or authorization rejection / all questions |
+
+Correction rates apply only to QueryMind. They are `null` when there are no initial SQL errors. Model connection and output-format errors count as failures in the overall metrics but are excluded from the SQL-error correction denominator.
+
+A query that runs but returns truncated results counts as an execution success, not a correct answer. Rejection rate includes syntax failures as well as blocked operations; it is not a security benchmark.
+
+Timing includes schema discovery, SQL generation, validation, execution and chart selection. The summary model call is disabled for both configurations. In the app, total response time includes that call too. SQL execution time measures only the query and row fetching inside the worker.
+
+## Comparing results
+
+The comparison uses returned values, not SQL text:
+
+- Column aliases can differ, but column count and position must match.
+- NULL matches only NULL. Strings are case-sensitive and do not match numbers.
+- Numbers use a relative tolerance of `1e-5` and an absolute tolerance of `1e-6`.
+- Ordered results are compared row by row.
+- Unordered results match rows while preserving duplicates. The matcher handles cases where several nearby numbers are within tolerance.
+- Empty results match if their column counts agree.
+- Truncated results never count as correct. A truncated reference stops the evaluation.
+
+The evaluation uses a 10,000-row limit for both configurations. Current questions request ordered results except for scalar answers. Unordered matching is also covered by tests.
+
+## Saved files
+
+| File | Contents |
+|---|---|
+| `results.json` | Settings, model details, metrics and every SQL attempt |
+| `results.csv` | Results for each question and configuration |
+| `summary.csv` | Overall metrics and metrics by difficulty |
+| `comparison.html` | Result accuracy chart, viewable offline |
+
+Metadata records the model name and digest, generation settings, package versions, Python and SQLite versions, platform, Git commit, dataset and benchmark hashes, row limit and retry settings. Also note your Ollama version, CPU/GPU and available memory when comparing runs.
+
+## Results and limits
+
+Model benchmark results have not been recorded yet. The automated tests use fixed model responses to check the code; they do not measure Qwen's accuracy.
+
+This is a small benchmark for one database. Matching a reference result on Chinook does not prove that two queries are equivalent on every dataset. Reference validation checks that the SQL runs, so review the question and SQL together when editing the benchmark. Keep execution success and result accuracy separate: a correction can improve one without improving the other.

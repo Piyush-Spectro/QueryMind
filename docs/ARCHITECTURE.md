@@ -1,68 +1,75 @@
-# Architecture and interview guide
+# Architecture
 
-## One-minute explanation
+The app has three main parts: the Streamlit interface, a LangGraph workflow, and the SQLite query runner. The UI calls the workflow and displays its output.
 
-QueryMind turns a business question into structured SQL using a local Qwen model. A LangGraph state machine makes schema discovery, validation, execution and bounded retries explicit. SQLGlot rejects non-read-only syntax, and SQLite independently enforces restricted read-only access in a time-limited process. Successful results become Pandas DataFrames, deterministic Plotly charts and LLM-selected facts computed from real values. A 30-question benchmark compares single-pass generation with the same workflow allowed two corrections.
+## Query flow
 
-## Read the implementation in this order
+1. Read the database schema, including columns, types, primary keys and foreign keys.
+2. Send the schema and question to the model. The response must contain SQL in a JSON object.
+3. Parse the SQL with SQLGlot and check that it is a single read-only query.
+4. Run it through the restricted SQLite connection.
+5. If validation or execution fails, send the SQL and error back to the model. Allow at most two corrections, checking each new query before running it.
+6. Calculate summary facts and choose a chart from the results.
 
-1. `config.py`: typed, bounded environment configuration.
-2. `database.py`: compact schema and the read-only execution boundary.
-3. `validation.py`: AST checks before any model SQL reaches SQLite.
-4. `prompts.py` and `llm.py`: model contract and structured JSON.
-5. `agent.py`: the state and routing decisions.
-6. `insights.py` and `visualization.py`: deterministic presentation.
-7. `evaluation/compare.py`, `evaluation/run.py`: what counts as a correct result.
-8. `app.py`: thin UI around those reusable components.
+The workflow stops with an error if the database is unavailable or the retry limit is reached. Known model connection errors also stop the run. The graph has a separate step limit as a backup against loops.
 
-## Agent state
+## Main files
 
-| Field | Meaning |
+| File | Purpose |
 |---|---|
-| `question` | The original business question, capped at 2,000 characters |
-| `schema` | Compact tables/columns/types/PK/FK text |
-| `sql` | Latest generated statement |
-| `attempts` | SQL, phase, validation flag, error and QueryResult for each attempt |
-| `result` | Final QueryResult: columns, tuples, truncation flag and execute/fetch time |
-| `error` | Latest actionable failure message |
-| `retry_count` | Number of correction calls, never more than two |
-| `validated` | Whether the latest statement passed AST validation |
-| `fatal` | Connection/model preconditions that should stop rather than retry |
-| `insights`, `insight_mode` | Rendered facts and whether AI selection or fallback was used |
-| `visualization` | A small chart specification, never executable model code |
-| `status` | Running, generated, executed, success or error |
-| `latency` | Accumulated seconds per node plus total wall time |
+| `config.py` | Settings and their allowed ranges |
+| `database.py` | Schema discovery and query execution |
+| `validation.py` | SQL parsing and checks |
+| `llm.py` | Ollama calls and structured responses |
+| `prompts.py` | SQL and summary prompts |
+| `agent.py` | Graph nodes, routing and state |
+| `insights.py` | Summary facts |
+| `visualization.py` | Chart selection |
 
-Nodes return state updates. Each failed SQL routes to `correct_sql` if budget remains; otherwise `return_error`. Every correction revisits validation. A separate LangGraph recursion limit is a backstop, while the retry counter is the actual application contract. Schema failures and recognized model unavailability stop immediately. Structured-output errors can use the correction budget.
+## Workflow state
 
-## Decisions you should be able to defend
+The state carries the question, schema, latest SQL, previous attempts, result, error, retry count, summary, chart settings and timings. Each attempt stores its SQL, validation status, error and result.
 
-**Why LangGraph instead of a free-running agent?** The sequence and retry limit are requirements, so explicit nodes and conditional edges are easier to inspect and test than unconstrained tool choice. A direct Python loop could also work; LangGraph makes state transitions and future instrumentation clear without introducing multiple agents.
+This keeps the steps easy to follow and lets the UI show what happened during each attempt. The benchmark uses the same records to check first-attempt accuracy and correction results.
 
-**Why no RAG/vector database?** Chinook has only 11 tables. A compact full schema provides complete joins at low complexity. For hundreds of tables, schema selection would become a separate retrieval problem, requiring its own recall evaluation.
+## Schema and SQL
 
-**Why SQLGlot and SQLite restrictions?** AST parsing handles comments, nested queries and CTE structure better than keyword filtering. Parser validation is not a security sandbox; an SQLite authorizer and read-only file connection enforce a second boundary. Unknown functions fail closed. Ordinary unknown columns are caught by SQLite and supplied to correction.
+Chinook has only 11 tables, so the full schema fits in the prompt. A separate schema search or vector database would add little value here.
 
-**Why a query process?** A progress callback only runs during SQLite VM execution. A parent-enforced deadline can terminate a worker even if it is stuck elsewhere. The tradeoff is process-startup latency. Linux has an additional address-space cap; macOS uses instruction/time/output limits without an equivalent hard process-memory guarantee. This is not production isolation.
+The SQL prompt includes two useful business rules. Artist and genre revenue comes from `InvoiceLine.UnitPrice * Quantity`. Country sales use `Invoice.BillingCountry`, while customer location uses `Customer.Country`. Summing invoice totals after joining invoice lines would count the same invoice more than once.
 
-**Why facts instead of unconstrained summaries?** A prompt asking a model not to hallucinate is insufficient. The model chooses relevant, precomputed facts; numbers and factual sentence templates are controlled by Python. This reduces expressive freedom and cannot prove that the original SQL answered the business question, but every displayed numerical statement is traceable to returned values.
+## Query safety
 
-**Why compare results instead of SQL strings?** Different joins/CTEs can be semantically equivalent. Compare projection values and multiplicity, respect requested ordering, preserve NULLs and tolerate floating-point noise. This still tests equivalence only on one database instance; coincidental agreement remains possible.
+SQLGlot checks the query structure rather than looking for a list of words. It rejects writes, multiple statements, internal tables and unsupported operations. Read-only CTEs and set operations are allowed.
 
-**Why not retry semantically wrong SQL?** Without a trusted business oracle, the application cannot reliably distinguish it from a correct result. Error correction receives actual validation/execution errors, not reference answers. The benchmark measures the remaining semantic failures honestly.
+SQLite adds separate checks:
 
-## Two-day preparation path
+- The file opens in read-only mode, with `query_only` enabled.
+- An authorizer allows reads from known tables and a list of analytical functions.
+- Queries run in a separate process that can be stopped after a timeout.
+- Row count, output size, query complexity and SQLite instruction limits control resource use.
+- Linux also applies a process address-space limit. The same hard memory limit is not available on macOS.
 
-**Day 1:** run the app, trace one successful question, then use the scripted correction test to follow an unsafe statement, an unknown column and a corrected SELECT. Read the SQL safety tests. Manually write the top-artist revenue join and explain why summing invoice totals across invoice lines overcounts revenue.
+The separate process adds some startup time. It also lets the app stop a query even when SQLite's progress callback is not running. These checks are intended for local use with trusted databases, not public multi-user hosting.
 
-**Day 2:** run the real-model benchmark, inspect five incorrect queries and compare execution success with accuracy. Explain the recovery denominator, truncation handling, ordering and float tolerance. Read the license notice and privacy/security limitations. Try a larger model on the same benchmark and report the measured tradeoff, including latency.
+## Summaries and charts
 
-## Honest resume phrasing before measurements
+Python calculates counts, scalar values, maxima, minima and means from the returned rows. The model chooses up to three fact IDs. The app renders the matching facts and ignores unknown IDs. If the model cannot choose facts, it shows a computed summary instead.
 
-“Built QueryMind, a local natural-language analytics application using LangGraph, Qwen2.5/Ollama and SQLite, with AST validation, read-only execution, bounded SQL correction and a 30-question result-based evaluation framework.”
+This keeps the numbers tied to the results. It does not prove that the SQL answered the question correctly. Summaries always describe the returned rows, including when a result is truncated.
 
-After measuring, replace vague performance claims with the actual model, benchmark size, baseline score and corrected score. Do not present software test pass rates as model accuracy.
+Chart selection uses simple rules:
 
-## Deliberately deferred
+| Result shape | Display |
+|---|---|
+| One numeric value | Metric |
+| Dates and a numeric measure | Line chart |
+| Unique categories and a numeric measure | Bar chart |
+| One numeric column with several values | Histogram |
+| Empty or unsuitable data | Table |
 
-Multi-user deployment, authentication, production isolation, fine-tuning, large-schema retrieval and cross-database SQL dialects are outside this initial implementation. Potential extensions should be driven by observed errors in the evaluation, not added merely to expand the technology list.
+Repeated categories, more than 40 categories and other ambiguous shapes fall back to a table. The model does not generate plotting code.
+
+## Current scope
+
+The app handles one question at a time and keeps the latest result until reset. It has no conversation memory, authentication or fine-tuning. The prompts and benchmark target Chinook; another database may need different business rules and evaluation questions.

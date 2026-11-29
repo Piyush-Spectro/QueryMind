@@ -1,4 +1,4 @@
-"""Current ChatOllama integration; the workflow also accepts a tiny test double."""
+"""Ollama connection checks and structured model responses."""
 import json
 from typing import Protocol
 

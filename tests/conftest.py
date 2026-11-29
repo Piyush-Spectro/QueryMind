@@ -8,7 +8,7 @@ def settings():
 
 
 class FakeModel:
-    """Scripted transport replacement; never used for reported model metrics."""
+    """Return fixed responses so workflow tests can run without Ollama."""
     def __init__(self, outputs):
         self.outputs = iter(outputs)
         self.calls = []

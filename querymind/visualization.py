@@ -1,4 +1,4 @@
-"""Deterministic chart selection; model output is never executable plotting code."""
+"""Choose a Plotly chart from the result columns."""
 import re
 
 import pandas as pd

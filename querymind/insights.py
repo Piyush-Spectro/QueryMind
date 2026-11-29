@@ -1,4 +1,4 @@
-"""LLM-selected, deterministically rendered facts: no free-form numeric claims."""
+"""Calculate result facts and let the model choose the relevant ones."""
 import math
 
 import pandas as pd
