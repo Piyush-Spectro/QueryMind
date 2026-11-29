@@ -1,0 +1,246 @@
+{
+  "version": "1.0.0",
+  "dataset": "Chinook v1.4.5",
+  "questions": [
+    {
+      "id": "q01",
+      "question": "List all artist IDs and names ordered by artist ID.",
+      "reference_sql": "SELECT ArtistId, Name FROM Artist ORDER BY ArtistId",
+      "difficulty": "easy",
+      "category": "select",
+      "order_matters": true
+    },
+    {
+      "id": "q02",
+      "question": "List customer first names, last names and cities for customers in Brazil, ordered by customer ID.",
+      "reference_sql": "SELECT FirstName, LastName, City FROM Customer WHERE Country='Brazil' ORDER BY CustomerId",
+      "difficulty": "easy",
+      "category": "filter",
+      "order_matters": true
+    },
+    {
+      "id": "q03",
+      "question": "Show the ten longest tracks: name and duration in milliseconds, descending duration, then track ID.",
+      "reference_sql": "SELECT Name, Milliseconds FROM Track ORDER BY Milliseconds DESC, TrackId LIMIT 10",
+      "difficulty": "easy",
+      "category": "sorting",
+      "order_matters": true
+    },
+    {
+      "id": "q04",
+      "question": "How many tracks are in the catalog?",
+      "reference_sql": "SELECT COUNT(*) AS track_count FROM Track",
+      "difficulty": "easy",
+      "category": "aggregation",
+      "order_matters": false
+    },
+    {
+      "id": "q05",
+      "question": "What is total invoice revenue?",
+      "reference_sql": "SELECT SUM(Total) AS revenue FROM Invoice",
+      "difficulty": "easy",
+      "category": "aggregation",
+      "order_matters": false
+    },
+    {
+      "id": "q06",
+      "question": "Count customers by home country, ordered by count descending then country.",
+      "reference_sql": "SELECT Country, COUNT(*) AS customers FROM Customer GROUP BY Country ORDER BY customers DESC, Country",
+      "difficulty": "easy",
+      "category": "group_by",
+      "order_matters": true
+    },
+    {
+      "id": "q07",
+      "question": "List invoice IDs and totals for invoices above 20, ordered by invoice ID.",
+      "reference_sql": "SELECT InvoiceId, Total FROM Invoice WHERE Total > 20 ORDER BY InvoiceId",
+      "difficulty": "easy",
+      "category": "filter",
+      "order_matters": true
+    },
+    {
+      "id": "q08",
+      "question": "List customer IDs and full names of customers whose company is NULL, ordered by customer ID.",
+      "reference_sql": "SELECT CustomerId, FirstName || ' ' || LastName AS customer FROM Customer WHERE Company IS NULL ORDER BY CustomerId",
+      "difficulty": "easy",
+      "category": "null",
+      "order_matters": true
+    },
+    {
+      "id": "q09",
+      "question": "List distinct billing countries alphabetically.",
+      "reference_sql": "SELECT DISTINCT BillingCountry FROM Invoice ORDER BY BillingCountry",
+      "difficulty": "easy",
+      "category": "distinct",
+      "order_matters": true
+    },
+    {
+      "id": "q10",
+      "question": "What are the minimum, maximum and average invoice totals, in that order?",
+      "reference_sql": "SELECT MIN(Total) AS minimum, MAX(Total) AS maximum, AVG(Total) AS average FROM Invoice",
+      "difficulty": "easy",
+      "category": "aggregation",
+      "order_matters": false
+    },
+    {
+      "id": "q11",
+      "question": "List album titles and artist names for AC/DC, ordered by album ID.",
+      "reference_sql": "SELECT al.Title, ar.Name AS artist FROM Album al JOIN Artist ar ON ar.ArtistId=al.ArtistId WHERE ar.Name='AC/DC' ORDER BY al.AlbumId",
+      "difficulty": "medium",
+      "category": "join",
+      "order_matters": true
+    },
+    {
+      "id": "q12",
+      "question": "Which countries have the highest total sales? Return billing country and revenue, descending revenue then country.",
+      "reference_sql": "SELECT BillingCountry, SUM(Total) AS revenue FROM Invoice GROUP BY BillingCountry ORDER BY revenue DESC, BillingCountry",
+      "difficulty": "medium",
+      "category": "business",
+      "order_matters": true
+    },
+    {
+      "id": "q13",
+      "question": "Calculate average invoice value by billing country, ordered by country.",
+      "reference_sql": "SELECT BillingCountry, AVG(Total) AS average_invoice FROM Invoice GROUP BY BillingCountry ORDER BY BillingCountry",
+      "difficulty": "medium",
+      "category": "group_by",
+      "order_matters": true
+    },
+    {
+      "id": "q14",
+      "question": "Who are the top ten customers by total spending? Return full name and spending, descending spending then customer ID.",
+      "reference_sql": "SELECT c.FirstName || ' ' || c.LastName AS customer, SUM(i.Total) AS spending FROM Customer c JOIN Invoice i ON c.CustomerId=i.CustomerId GROUP BY c.CustomerId ORDER BY spending DESC, c.CustomerId LIMIT 10",
+      "difficulty": "medium",
+      "category": "join",
+      "order_matters": true
+    },
+    {
+      "id": "q15",
+      "question": "Which ten albums have the most tracks? Return title and track count, descending count then album ID.",
+      "reference_sql": "SELECT a.Title, COUNT(*) AS tracks FROM Album a JOIN Track t ON a.AlbumId=t.AlbumId GROUP BY a.AlbumId ORDER BY tracks DESC, a.AlbumId LIMIT 10",
+      "difficulty": "medium",
+      "category": "join",
+      "order_matters": true
+    },
+    {
+      "id": "q16",
+      "question": "Compare monthly revenue across available years. Return YYYY-MM and revenue, ordered chronologically.",
+      "reference_sql": "SELECT strftime('%Y-%m',InvoiceDate) AS month, SUM(Total) AS revenue FROM Invoice GROUP BY month ORDER BY month",
+      "difficulty": "medium",
+      "category": "date",
+      "order_matters": true
+    },
+    {
+      "id": "q17",
+      "question": "List billing countries with more than 20 invoices, with invoice counts, ordered by country.",
+      "reference_sql": "SELECT BillingCountry, COUNT(*) AS invoices FROM Invoice GROUP BY BillingCountry HAVING COUNT(*) > 20 ORDER BY BillingCountry",
+      "difficulty": "medium",
+      "category": "having",
+      "order_matters": true
+    },
+    {
+      "id": "q18",
+      "question": "Return each genre name and average track duration in minutes, ordered by genre name.",
+      "reference_sql": "SELECT g.Name AS genre, AVG(t.Milliseconds)/60000.0 AS minutes FROM Genre g JOIN Track t ON g.GenreId=t.GenreId GROUP BY g.GenreId ORDER BY g.Name",
+      "difficulty": "medium",
+      "category": "join",
+      "order_matters": true
+    },
+    {
+      "id": "q19",
+      "question": "List invoice IDs and totals above the overall average invoice total, ordered by invoice ID.",
+      "reference_sql": "SELECT InvoiceId, Total FROM Invoice WHERE Total > (SELECT AVG(Total) FROM Invoice) ORDER BY InvoiceId",
+      "difficulty": "medium",
+      "category": "subquery",
+      "order_matters": true
+    },
+    {
+      "id": "q20",
+      "question": "Return year and invoice count for each available year, chronologically.",
+      "reference_sql": "SELECT strftime('%Y',InvoiceDate) AS year, COUNT(*) AS invoices FROM Invoice GROUP BY year ORDER BY year",
+      "difficulty": "medium",
+      "category": "date",
+      "order_matters": true
+    },
+    {
+      "id": "q21",
+      "question": "Which five artists generated the highest revenue? Return artist name and revenue, descending revenue then artist ID.",
+      "reference_sql": "SELECT ar.Name AS artist, SUM(il.UnitPrice*il.Quantity) AS revenue FROM Artist ar JOIN Album al ON al.ArtistId=ar.ArtistId JOIN Track t ON t.AlbumId=al.AlbumId JOIN InvoiceLine il ON il.TrackId=t.TrackId GROUP BY ar.ArtistId ORDER BY revenue DESC, ar.ArtistId LIMIT 5",
+      "difficulty": "hard",
+      "category": "multi_join",
+      "order_matters": true
+    },
+    {
+      "id": "q22",
+      "question": "Which genres generate the highest revenue? Return genre name and revenue, descending revenue then genre ID.",
+      "reference_sql": "SELECT g.Name AS genre, SUM(il.UnitPrice*il.Quantity) AS revenue FROM Genre g JOIN Track t ON t.GenreId=g.GenreId JOIN InvoiceLine il ON il.TrackId=t.TrackId GROUP BY g.GenreId ORDER BY revenue DESC, g.GenreId",
+      "difficulty": "hard",
+      "category": "multi_join",
+      "order_matters": true
+    },
+    {
+      "id": "q23",
+      "question": "What are the ten best-selling tracks by units sold? Return track name and units, descending units then track ID.",
+      "reference_sql": "SELECT t.Name AS track, SUM(il.Quantity) AS units FROM Track t JOIN InvoiceLine il ON il.TrackId=t.TrackId GROUP BY t.TrackId ORDER BY units DESC, t.TrackId LIMIT 10",
+      "difficulty": "hard",
+      "category": "join",
+      "order_matters": true
+    },
+    {
+      "id": "q24",
+      "question": "Calculate yearly revenue and year-over-year revenue growth percentage, chronologically. Return year, revenue, growth_pct; NULL growth for the first year.",
+      "reference_sql": "WITH annual AS (SELECT strftime('%Y',InvoiceDate) AS year, SUM(Total) AS revenue FROM Invoice GROUP BY year), prior AS (SELECT year, revenue, LAG(revenue) OVER (ORDER BY year) AS previous FROM annual) SELECT year, revenue, 100.0*(revenue-previous)/NULLIF(previous,0) AS growth_pct FROM prior ORDER BY year",
+      "difficulty": "hard",
+      "category": "cte",
+      "order_matters": true
+    },
+    {
+      "id": "q25",
+      "question": "List artist IDs and names with no purchased tracks, ordered by artist ID.",
+      "reference_sql": "SELECT ar.ArtistId, ar.Name FROM Artist ar WHERE NOT EXISTS (SELECT 1 FROM Album al JOIN Track t ON t.AlbumId=al.AlbumId JOIN InvoiceLine il ON il.TrackId=t.TrackId WHERE al.ArtistId=ar.ArtistId) ORDER BY ar.ArtistId",
+      "difficulty": "hard",
+      "category": "subquery",
+      "order_matters": true
+    },
+    {
+      "id": "q26",
+      "question": "Return support representative full name and customer invoice revenue, descending revenue then employee ID. Include representatives with sales.",
+      "reference_sql": "SELECT e.FirstName || ' ' || e.LastName AS representative, SUM(i.Total) AS revenue FROM Employee e JOIN Customer c ON c.SupportRepId=e.EmployeeId JOIN Invoice i ON i.CustomerId=c.CustomerId GROUP BY e.EmployeeId ORDER BY revenue DESC, e.EmployeeId",
+      "difficulty": "hard",
+      "category": "multi_join",
+      "order_matters": true
+    },
+    {
+      "id": "q27",
+      "question": "Return billing country and its percentage share of total invoice revenue, descending share then country.",
+      "reference_sql": "WITH sales AS (SELECT BillingCountry, SUM(Total) AS revenue FROM Invoice GROUP BY BillingCountry) SELECT BillingCountry, 100.0*revenue/(SELECT SUM(revenue) FROM sales) AS share_pct FROM sales ORDER BY share_pct DESC, BillingCountry",
+      "difficulty": "hard",
+      "category": "cte",
+      "order_matters": true
+    },
+    {
+      "id": "q28",
+      "question": "Return month (YYYY-MM), monthly revenue and cumulative revenue across all months, chronologically.",
+      "reference_sql": "WITH monthly AS (SELECT strftime('%Y-%m',InvoiceDate) AS month, SUM(Total) AS revenue FROM Invoice GROUP BY month) SELECT month, revenue, SUM(revenue) OVER (ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_revenue FROM monthly ORDER BY month",
+      "difficulty": "hard",
+      "category": "window",
+      "order_matters": true
+    },
+    {
+      "id": "q29",
+      "question": "List customer IDs and total spending for customers spending above the mean customer lifetime spending. Only consider customers with invoices. Order by customer ID.",
+      "reference_sql": "WITH spending AS (SELECT CustomerId, SUM(Total) AS total FROM Invoice GROUP BY CustomerId) SELECT CustomerId, total FROM spending WHERE total > (SELECT AVG(total) FROM spending) ORDER BY CustomerId",
+      "difficulty": "hard",
+      "category": "subquery",
+      "order_matters": true
+    },
+    {
+      "id": "q30",
+      "question": "For each billing country, return country, best-selling genre name and units sold. Break genre ties by genre ID and order by country.",
+      "reference_sql": "WITH sales AS (SELECT i.BillingCountry, g.GenreId, g.Name AS genre, SUM(il.Quantity) AS units FROM Invoice i JOIN InvoiceLine il ON il.InvoiceId=i.InvoiceId JOIN Track t ON t.TrackId=il.TrackId JOIN Genre g ON g.GenreId=t.GenreId GROUP BY i.BillingCountry, g.GenreId), ranked AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY BillingCountry ORDER BY units DESC, GenreId) AS position FROM sales) SELECT BillingCountry, genre, units FROM ranked WHERE position=1 ORDER BY BillingCountry",
+      "difficulty": "hard",
+      "category": "multi_join",
+      "order_matters": true
+    }
+  ]
+}
